@@ -23,6 +23,7 @@ package gomule.d2s;
 
 import java.awt.Point;
 import java.io.PrintWriter;
+import java.math.BigInteger;
 import java.text.DecimalFormat;
 import java.text.DecimalFormatSymbols;
 import java.util.ArrayList;
@@ -130,9 +131,9 @@ public class D2Character extends D2ItemListAdapter {
     private int iWS;
     private int iGF;
     private int iIF;
-    private int iKF;
+    private int iKF = -1;
     private int iJF;
-    private int iLF;
+    private int iLF = -1;
     private int iItemEnd;
     private byte iBeforeStats[];
     private byte iBeforeItems[];
@@ -140,6 +141,7 @@ public class D2Character extends D2ItemListAdapter {
     private byte iAfterItems[];
 
     private String demon_monster = "";
+    private String demon_monster_name = "";
     private int    demon_type = 0; //0:none, 1:normal, 2:superunique
     private int    demon_seed = 0; //seed for name and aura
     private int    demon_bitmask = 0; //bitmask for some features
@@ -151,6 +153,7 @@ public class D2Character extends D2ItemListAdapter {
     private int    demon_area_level = 0; //demon monster level
     private short  demon_is_desecrated = 0;
     private String demon_mods = ""; //monster mods
+    private String demon_aura = "";
     private int    demon_hitpoints = 0;
     private int    demon_maxhp = 0;
     private int    demon_level = 0;
@@ -281,11 +284,18 @@ public class D2Character extends D2ItemListAdapter {
         iJF = iReader.findNextFlag("jf", iIF);
         if (iJF == -1) System.out.println("When missing, it might be classic char. USE WITH CARE!");
         iKF = iReader.findNextFlag("kf", iIF);
-        if (iKF != -1) readGolem();
+        if (iKF != -1) {
+            readGolem();
+        }
         if (iIF < iGF) throw new Exception("Error: Stats / Skills not correct");
-        this.iLF = iReader.findNextFlag("lf", this.iKF);
+
+        if (iKF != -1) {
+            this.iLF = iReader.findNextFlag("lf", this.iKF);
+        }
+
         readWaypoints();
         readQuests();
+
         try {
             readStats();
         } catch (ArrayIndexOutOfBoundsException e) {
@@ -611,12 +621,77 @@ public class D2Character extends D2ItemListAdapter {
         }
 
         D2TxtFileItemProperties level = D2TxtFile.LEVELS.searchColumns("Id", Integer.toString(this.demon_area_id));
-        System.err.println("level id " + this.demon_area_id + " monrow " + mon_row);
+        //System.err.println("level id " + this.demon_area_id + " monrow " + mon_row);
         if(level != null) {
             this.demon_area_name = level.get("*StringName");
         }
 
-        //String difficulty[] = {"Normal", "Nightname", "Hell"};
+        //get aura and name
+        //System.err.println("check demon");
+        if (this.demon_type != 2 && (this.demon_bitmask & 0x08) == 0) {
+            return;
+        }
+        //System.err.println("rolling");
+
+        String[] auras = {
+            "Concentration", //0
+            "Vigor",         //1
+            "Thorns",        //2
+            "Holy Freeze",   //3
+            "Fanaticism",    //4
+            "Fanaticism",    //5
+            "Vigor" ,        //6
+        };
+
+        BigInteger SEED_MAX = BigInteger.valueOf(1).shiftLeft(32);
+        BigInteger SEED_BASE = BigInteger.valueOf(0x6AC690C5);
+        BigInteger HIGH = BigInteger.valueOf(666);
+        int aura_count = auras.length;
+        if (this.demon_level < 20) {
+            aura_count = 6; //monster below level 20 don't have Vigor (6), formerly Holy Shock
+        }
+
+        BigInteger roll = SEED_BASE.multiply(BigInteger.valueOf(this.demon_seed)).add(HIGH);
+        //System.err.println("SEEDMAX=" + SEED_MAX.toString() + ", roll=" + roll.toString());
+        long aura_roll = roll.mod(SEED_MAX).longValue();
+        int aura = (int)(aura_roll % aura_count);
+
+        long[] rolls = {0, 0, 0, 0}; //4 consecutive rolls: 1:prefix, 2:sufix, 3:has appaletion (chance % 100 < 50), 4:appaletion
+
+        BigInteger low = BigInteger.valueOf(this.demon_seed);
+        BigInteger next;
+        BigInteger high = BigInteger.valueOf(666);
+        BigInteger ADDMASK = BigInteger.valueOf(4294967295L);
+
+        //System.err.println("next : " + next.toString() + " : " + l.toString() + " : " + h.toString());
+
+        for (int j = 0; j < 4; j++) {
+            next = low.multiply(SEED_BASE).add(high);
+            low = next.and(ADDMASK);
+            high = next.shiftRight(32);
+
+            //System.err.println("next " + j + " : n=" + next.toString() + " : l=" + low.toString() + " : h=" + high.toString() + "[" + ADDMASK.toString() + "]");
+
+            rolls[j] = low.longValue();
+        }
+
+        int prefix_roll = (int)(rolls[0] % D2TxtFile.UNIQUEPREFIX.getRowSize());
+        int sufix_roll = (int)(rolls[1] % D2TxtFile.UNIQUESUFFIX.getRowSize());
+        int appel_roll = (int) (rolls[3] % D2TxtFile.UNIQUEAPPELLATION.getRowSize());
+
+        //System.err.println("rolls " + aura_roll + " " + prefix_roll + " " + sufix_roll + " " + appel_roll);
+
+        D2TxtFileItemProperties txtprop = D2TxtFile.UNIQUEPREFIX.getRow(prefix_roll);
+        this.demon_monster_name = D2Files.getInstance().getTranslations().getTranslation(txtprop.get("Name"));
+        txtprop = D2TxtFile.UNIQUESUFFIX.getRow(sufix_roll);
+        this.demon_monster_name += " " + D2Files.getInstance().getTranslations().getTranslation(txtprop.get("Name"));
+
+        if((rolls[2] % 100) < 50) {
+            txtprop = D2TxtFile.UNIQUEAPPELLATION.getRow(appel_roll);
+            this.demon_monster_name += " " + D2Files.getInstance().getTranslations().getTranslation(txtprop.get("Name"));
+        }
+
+        this.demon_aura = auras[aura];
     }
 
     private void readCorpse() throws Exception {
@@ -2159,18 +2234,18 @@ public class D2Character extends D2ItemListAdapter {
         DecimalFormat df = new DecimalFormat("###,###,###", dfs);
 
         return "Demon type : " + this.demon_type + "\n"
-             + "Demon monster : " + this.demon_monster + "\n"
+                + "Demon monster : " + this.demon_monster + "\n"
+                + "Demon name : " + this.demon_monster_name + "\n"
                 + "Level : " + this.demon_level + "\n"
                 + "Hit Points : " + df.format(this.demon_maxhp) + "\n"
                 + "Experience : " + df.format(this.demon_experience) + "\n"
                 + "Mods : " + this.demon_mods + "\n"
+                + "Aura : " + this.demon_aura + "\n"
                 + "Seed : " + String.format("%04X", this.demon_seed) + "\n"
                 + "Bitmask : " + String.format("%04X", this.demon_bitmask) + "\n"
                 + "Area : " + this.demon_area_name + " (" + this.demon_area_level + ")\n"
                 + "Desecrated? : " + this.demon_is_desecrated + "\n"
-                + "Diff 1 : " + this.demon_diff1 + "\n"
-                + "Diff 2 : " + this.demon_diff2 + "\n"
-                + "Diff 3 : " + this.demon_diff3 + "\n";
+                + "Diff : " + this.demon_diff1 + " [" + this.demon_diff2 + ", " + this.demon_diff3 + "]\n";
     }
 
 }

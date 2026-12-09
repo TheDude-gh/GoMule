@@ -64,6 +64,9 @@ public final class D2TxtFile {
     public static D2TxtFile LEVELS;
     public static D2TxtFile SUPER_UNIQUES;
     public static D2TxtFile MONUMOD;
+    public static D2TxtFile UNIQUEPREFIX;
+    public static D2TxtFile UNIQUESUFFIX;
+    public static D2TxtFile UNIQUEAPPELLATION;
     //public static D2TxtFile ITEMRATIO;
     private static String sMod;
     private static boolean read = false;
@@ -106,6 +109,9 @@ public final class D2TxtFile {
         SUPER_UNIQUES = new D2TxtFile("superuniques");
         MONUMOD = new D2TxtFile("monumod");
         //ITEMRATIO = new D2TxtFile("itemRatio");
+        UNIQUEPREFIX = new D2TxtFile("uniqueprefix");
+        UNIQUESUFFIX = new D2TxtFile("uniquesuffix");
+        UNIQUEAPPELLATION = new D2TxtFile("uniqueappellation");
 
         read = true;
     }

@@ -436,10 +436,14 @@ public class D2Prop {
                 }
 
             case (23):
-                return pVals[1] + "% " + oString + " "
+                /*return pVals[1] + "% " + oString + " "
                         + D2Files.getInstance()
                                 .getTranslations()
-                                .getTranslation(D2TxtFile.MONSTATS.getRow(pVals[0]).get("NameStr"));
+                                .getTranslation(D2TxtFile.MONSTATS.getRow(pVals[0]).get("NameStr"));*/
+                //String monster_str = D2TxtFile.MONSTATS.getRow(pVals[0] + 1).get("NameStr");
+                String monster_str = D2TxtFile.MONSTATS.searchColumns("*hcIdx", Integer.toString(pVals[0])).get("NameStr");
+                String monster_name = D2Files.getInstance().getTranslations().getTranslation(monster_str);
+                return String.format("%s%% Reanimate as: %s", pVals[1], monster_name); //descstring is invalid, contains %0, %1 instead %s
 
             case (24):
 
