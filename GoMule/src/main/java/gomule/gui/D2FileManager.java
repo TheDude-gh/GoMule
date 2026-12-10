@@ -67,7 +67,7 @@ public class D2FileManager extends JFrame {
      */
     private static final long serialVersionUID = 4010435064410504579L;
 
-    private static final String CURRENT_VERSION = "R3.3.1 Resurrected RotW";
+    private static final String CURRENT_VERSION = "R3.4.1 Resurrected RotW";
     private static final D2FileManager iCurrent = new D2FileManager();
     private final D2SharedStashReader sharedStashReader;
     private final JSplitPane lSplit;
